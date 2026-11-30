@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151923">
+  <title>ポケモン図鑑ストップウォッチガチャ</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #10141d;
+      --panel: #1b2230;
+      --panel2: #252e3e;
+      --text: #f4f6fb;
+      --muted: #aab4c5;
+      --accent: #f4c542;
+      --green: #25865b;
+      --red: #b83c4b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px 16px 40px;
+      background: radial-gradient(ellipse at top, #26334a 0%, var(--bg) 58%);
+      color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .app { width: min(100%, 620px); margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: clamp(18px, 4vw, 25px); letter-spacing: .04em; }
+    .max-box {
+      flex: 0 0 auto; padding: 8px 12px; border: 1px solid #46536a;
+      border-radius: 12px; background: #202a3a; text-align: center;
+    }
+    .max-label { display: block; color: var(--muted); font-size: 11px; }
+    .max-number { font-size: 23px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .panel {
+      margin-top: 20px; padding: 22px; border: 1px solid #303b4e;
+      border-radius: 22px; background: rgba(27,34,48,.94);
+      box-shadow: 0 18px 50px rgba(0,0,0,.25);
+    }
+    .timer { text-align: center; font-size: clamp(48px, 12vw, 76px); line-height: 1.1; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+    .timer-caption { text-align: center; color: var(--muted); font-size: 12px; letter-spacing: .2em; margin-top: 8px; }
+    .status { min-height: 24px; text-align: center; margin-top: 12px; color: var(--muted); font-size: 14px; }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+    button {
+      border: 0; border-radius: 13px; padding: 15px 12px; color: white;
+      font: inherit; font-weight: 800; font-size: 16px; cursor: pointer;
+      transition: transform .08s, filter .15s, opacity .15s;
+    }
+    button:active { transform: scale(.98); }
+    button:disabled { opacity: .38; cursor: not-allowed; }
+    .start { background: var(--green); }
+    .stop { background: var(--red); }
+    .reveal { background: #5868c8; width: 100%; margin-top: 12px; }
+    .retry { background: #46536a; width: 100%; margin-top: 10px; }
+    .result {
+      margin-top: 22px; padding: 18px; border-radius: 18px;
+      background: var(--panel2); text-align: center; min-height: 310px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .result-label { color: var(--muted); font-size: 12px; letter-spacing: .18em; }
+    .dex { margin-top: 7px; font-size: 19px; font-weight: 800; }
+    .pokemon-image {
+      width: min(58vw, 220px); height: min(58vw, 220px); object-fit: contain;
+      margin: 8px auto 0; image-rendering: auto;
+      filter: brightness(0) saturate(100%);
+    }
+    .pokemon-image.revealed { filter: none; }
+    .pokemon-name { font-size: 25px; font-weight: 800; margin-top: 2px; }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+    .history { margin-top: 18px; }
+    .history h2 { margin: 0 0 10px; font-size: 16px; }
+    #historyList { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+    #historyList li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; background: #202a3a; border-radius: 10px; color: var(--muted); font-size: 13px; }
+    .note { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 16px 3px 0; }
+    @media (max-width: 420px) {
+      body { padding: 16px 12px 30px; }
+      .panel { padding: 16px; }
+      .result { min-height: 280px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>POKÉMON STOP GACHA</h1>
+      <div class="max-box" aria-label="現在の最大図鑑番号">
+        <span class="max-label">現在の最大No.</span>
+        <span class="max-number" id="maxNo">1025</span>
+      </div>
+    </header>
+
+    <section class="panel" aria-label="ストップウォッチ">
+      <div class="timer" id="timer">00:00.00</div>
+      <div class="timer-caption">STOPWATCH</div>
+      <div class="status" id="status" aria-live="polite">STARTを押してガチャ開始！</div>
+      <div class="buttons">
+        <button class="start" id="startBtn">START</button>
+        <button class="stop" id="stopBtn" disabled>STOP</button>
+      </div>
+
+      <section class="result" aria-live="polite">
+        <div class="result-label">YOUR POKÉMON</div>
+        <div class="dex" id="dexNo">図鑑 No. ---</div>
+        <img id="pokemonImage" class="pokemon-image" alt="ポケモンのシルエット" hidden>
+        <div class="pokemon-name" id="pokemonName">？？？？？</div>
+        <div class="hint" id="resultHint">STOPすると図鑑番号が決まるよ</div>
+      </section>
+      <button class="reveal" id="revealBtn" disabled>正体を明かす！</button>
+      <button class="retry" id="retryBtn">もう一度</button>
+    </section>
+
+    <section class="history">
+      <h2>ガチャ履歴</h2>
+      <ul id="historyList"><li>まだ記録はありません</li></ul>
+    </section>
+    <p class="note">
+      ルール：ストップした時間を100倍して図鑑No.にします（例：2.50秒 → No.250）。<br>
+      001〜1025の範囲外は「該当なし」になります。ポケモンの画像・日本語名の取得にはインターネット接続が必要です。
+    </p>
+  </main>
+
+  <script>
+    const MAX_DEX = 1025;
+    const $ = (id) => document.getElementById(id);
+    const timerEl = $("timer");
+    const statusEl = $("status");
+    const startBtn = $("startBtn");
+    const stopBtn = $("stopBtn");
+    const revealBtn = $("revealBtn");
+    const retryBtn = $("retryBtn");
+    const imageEl = $("pokemonImage");
+    const nameEl = $("pokemonName");
+    const dexEl = $("dexNo");
+    const hintEl = $("resultHint");
+    const historyList = $("historyList");
+
+    let startedAt = null;
+    let animationFrame = null;
+    let elapsedCentiseconds = 0;
+    let currentPokemon = null;
+    let history = [];
+
+    function formatTime(cs) {
+      const minutes = Math.floor(cs / 6000);
+      const seconds = Math.floor((cs % 6000) / 100);
+      const hundredths = cs % 100;
+      return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(hundredths).padStart(2, "0")}`;
+    }
+
+    function renderTimer() {
+      if (startedAt === null) return;
+      elapsedCentiseconds = Math.floor((performance.now() - startedAt) / 10);
+      timerEl.textContent = formatTime(elapsedCentiseconds);
+      animationFrame = requestAnimationFrame(renderTimer);
+    }
+
+    function setIdleResult() {
+      currentPokemon = null;
+      imageEl.hidden = true;
+      imageEl.removeAttribute("src");
+      imageEl.classList.remove("revealed");
+      imageEl.alt = "ポケモンのシルエット";
+      dexEl.textContent = "図鑑 No. ---";
+      nameEl.textContent = "？？？？？";
+      hintEl.textContent = "STOPすると図鑑番号が決まるよ";
+      revealBtn.disabled = true;
+    }
+
+    startBtn.addEventListener("click", () => {
+      if (startedAt !== null) return;
+      setIdleResult();
+      elapsedCentiseconds = 0;
+      timerEl.textContent = formatTime(0);
+      startedAt = performance.now();
+      statusEl.textContent = "計測中… タイミングを見極めよう！";
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      retryBtn.disabled = true;
+      renderTimer();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      if (startedAt === null) return;
+      elapsedCentiseconds = Math.floor((performance.now() - startedAt) / 10);
+      startedAt = null;
+      cancelAnimationFrame(animationFrame);
+      timerEl.textContent = formatTime(elapsedCentiseconds);
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      retryBtn.disabled = false;
+
+      const number = elapsedCentiseconds;
+      if (number < 1 || number > MAX_DEX) {
+        statusEl.textContent = `図鑑No.${number}：該当なし！`;
+        dexEl.textContent = `図鑑 No. ${String(number).padStart(3, "0")}`;
+        nameEl.textContent = "該当なし";
+        hintEl.textContent = number < 1 ? "0.01秒以上で挑戦してね" : `最大図鑑No.は${MAX_DEX}だよ`;
+        imageEl.hidden = true;
+        revealBtn.disabled = true;
+        addHistory(elapsedCentiseconds, null);
+        return;
+      }
+
+      currentPokemon = { number, revealed: false };
+      dexEl.textContent = `図鑑 No. ${String(number).padStart(3, "0")}`;
+      nameEl.textContent = "？？？？？";
+      hintEl.textContent = "シルエットを見て予想してみよう";
+      imageEl.hidden = false;
+      imageEl.classList.remove("revealed");
+      imageEl.alt = `図鑑No.${number}のポケモンのシルエット`;
+      imageEl.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${number}.png`;
+      imageEl.onerror = () => {
+        imageEl.hidden = true;
+        hintEl.textContent = "画像を読み込めませんでした。正体発表は試せます。";
+      };
+      statusEl.textContent = `図鑑No.${number}をゲット！`;
+      revealBtn.disabled = false;
+      addHistory(elapsedCentiseconds, number);
+    });
+
+    revealBtn.addEventListener("click", async () => {
+      if (!currentPokemon || currentPokemon.revealed) return;
+      revealBtn.disabled = true;
+      hintEl.textContent = "正体を調査中…";
+      try {
+        const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${currentPokemon.number}`);
+        if (!response.ok) throw new Error("Pokemon not found");
+        const pokemon = await response.json();
+        const speciesResponse = await fetch(pokemon.species.url);
+        if (!speciesResponse.ok) throw new Error("Species not found");
+        const species = await speciesResponse.json();
+        const japaneseName = species.names.find(item => item.language.name === "ja")?.name
+          || pokemon.name;
+        currentPokemon.revealed = true;
+        nameEl.textContent = japaneseName;
+        imageEl.src = pokemon.sprites.other["official-artwork"].front_default
+          || pokemon.sprites.front_default
+          || imageEl.src;
+        imageEl.classList.add("revealed");
+        imageEl.alt = japaneseName;
+        hintEl.textContent = "ポケモン発見！";
+        statusEl.textContent = `${japaneseName}が現れた！`;
+      } catch (error) {
+        hintEl.textContent = "データを取得できませんでした。通信を確認してもう一度試してね。";
+        revealBtn.disabled = false;
+      }
+    });
+
+    retryBtn.addEventListener("click", () => {
+      if (startedAt !== null) return;
+      cancelAnimationFrame(animationFrame);
+      elapsedCentiseconds = 0;
+      timerEl.textContent = formatTime(0);
+      statusEl.textContent = "STARTを押してガチャ開始！";
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      retryBtn.disabled = false;
+      setIdleResult();
+    });
+
+    function addHistory(cs, number) {
+      history.unshift({ cs, number });
+      history = history.slice(0, 10);
+      historyList.innerHTML = "";
+      history.forEach(item => {
+        const li = document.createElement("li");
+        const left = document.createElement("span");
+        const right = document.createElement("strong");
+        left.textContent = `${formatTime(item.cs)} でストップ`;
+        right.textContent = item.number === null ? "該当なし" : `No.${String(item.number).padStart(3, "0")}`;
+        li.append(left, right);
+        historyList.appendChild(li);
+      });
+    }
+  </script>
+</body>
+</html>
